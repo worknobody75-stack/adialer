@@ -1,0 +1,77 @@
+[
+  {
+    "value": "140",
+    "match": "prefix",
+    "label": "TRAI-registered telemarketing / spam prefix"
+  },
+  {
+    "value": "+91140",
+    "match": "prefix",
+    "label": "TRAI telemarketing (international format)"
+  },
+  {
+    "value": "1800",
+    "match": "prefix",
+    "label": "Reported toll-free telemarketing prefix"
+  },
+  {
+    "value": "+911800",
+    "match": "prefix",
+    "label": "Reported toll-free telemarketing (international format)"
+  },
+  {
+    "value": "1600",
+    "match": "prefix",
+    "label": "Reported telemarketing prefix"
+  },
+  {
+    "value": "000000",
+    "match": "exact",
+    "label": "Spoofed / blank caller ID"
+  },
+  {
+    "value": "0000",
+    "match": "exact",
+    "label": "Spoofed / blank caller ID"
+  },
+  {
+    "value": "1111",
+    "match": "exact",
+    "label": "Spoofed / blank caller ID"
+  },
+  {
+    "value": "+18000000000",
+    "match": "exact",
+    "label": "Spoofed caller ID"
+  },
+  {
+    "value": "+918045080100",
+    "match": "exact",
+    "label": "Reported KYC bank scam"
+  },
+  {
+    "value": "+918045081700",
+    "match": "exact",
+    "label": "Reported KYC bank scam"
+  },
+  {
+    "value": "+918045084100",
+    "match": "exact",
+    "label": "Reported KYC bank scam"
+  },
+  {
+    "value": "+918045084600",
+    "match": "exact",
+    "label": "Reported KYC bank scam"
+  },
+  {
+    "value": "+918045084700",
+    "match": "exact",
+    "label": "Reported KYC bank scam"
+  },
+  {
+    "value": "+918045089800",
+    "match": "exact",
+    "label": "Reported KYC bank scam"
+  }
+]

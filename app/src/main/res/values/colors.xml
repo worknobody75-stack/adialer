@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ADialer palette: dark background + green accent -->
+    <color name="background">#FF1A1A1A</color>
+    <color name="panel">#FF1E1E1E</color>
+    <color name="accent">#FF4CAF50</color>
+    <color name="accent_dark">#FF388E3C</color>
+    <color name="danger">#FFFF6B6B</color>
+    <color name="text_primary">#FFFFFFFF</color>
+    <color name="text_secondary">#FFB0BEC5</color>
+
+    <!-- Kept for template compatibility -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

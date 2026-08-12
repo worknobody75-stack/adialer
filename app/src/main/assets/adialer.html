@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,
+  initial-scale=1.0, maximum-scale=1.0,
+  user-scalable=no, viewport-fit=cover">
+<title>ADialer</title>
+<style>
+/* ---------- THEME TOKENS ---------- */
+:root {
+  --bg: #000000;
+  --bg-2: #0A0A0A;
+  --nav-bg: #0A0A0A;
+  --panel: #161616;
+  --card: #1C1C1C;
+  --input: #202020;
+  --accent: #4CAF50;
+  --accent-strong: #66BB6A;
+  --accent-dim: rgba(76,175,80,.18);
+  --danger: #FF6B6B;
+  --info: #4D9FFF;
+  --text: #FFFFFF;
+  --text-dim: #C9C9C9;
+  --muted: #6E6E6E;
+  --border: #232323;
+  --shadow: rgba(0,0,0,.5);
+  --dial-btn: clamp(48px, 14.5vw, 72px);
+  --dial-gap: clamp(8px, 2.2vw, 16px);
+}
+[data-theme="light"] {
+  --bg: #F4F5F7;
+  --bg-2: #FFFFFF;
+  --nav-bg: #FFFFFF;
+  --panel: #FFFFFF;
+  --card: #FFFFFF;
+  --input: #ECEDEF;
+  --accent: #2E9E44;
+  --accent-strong: #2E9E44;
+  --accent-dim: rgba(46,158,68,.14);
+  --danger: #E53935;
+  --info: #1E88E5;
+  --text: #121212;
+  --text-dim: #3A3A3A;
+  --muted: #9A9A9A;
+  --border: #E4E5E7;
+  --shadow: rgba(0,0,0,.14);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, Roboto, sans-serif;
+  overflow: hidden;
+}
+
+#app {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  position: relative;
+}
+
+/* ---------- SCREENS ---------- */
+.screen {
+  display: none;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.screen.active { display: flex; flex-direction: column; opacity: 1; }
+
+/* ---------- BOTTOM NAV ---------- */
+#bottom-nav {
+  width: 100%;
+  height: 60px;
+  min-height: 60px;
+  background: var(--nav-bg);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  flex-shrink: 0;
+  z-index: 100;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0;
+  cursor: pointer;
+  gap: 3px;
+  min-height: 48px;
+}
+.nav-icon { font-size: 20px; color: var(--muted); }
+.nav-label { font-size: 10px; color: var(--muted); letter-spacing: 0.3px; }
+.nav-item.active .nav-icon, .nav-item.active .nav-label { color: var(--accent); }
+.nav-indicator {
+  width: 20px; height: 2px;
+  background: var(--accent); border-radius: 2px;
+  display: none;
+}
+.nav-item.active .nav-indicator { display: block; }
+
+/* ---------- HEADER ---------- */
+.screen-header {
+  padding: 16px 16px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.screen-title { font-size: 20px; font-weight: 600; color: var(--text); }
+
+.header-btn {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; cursor: pointer; color: var(--text-dim);
+}
+.header-btn:active { background: var(--input); }
+
+/* ---------- DIALER ---------- */
+#screen-dialer { position: relative; overflow: hidden; }
+
+.search-bar {
+  margin: 0 16px 10px;
+  padding: 10px 14px;
+  background: var(--input); border-radius: 12px;
+  font-size: 14px; color: var(--text);
+  border: none; outline: none;
+  width: calc(100% - 32px);
+  -webkit-user-select: text; user-select: text;
+}
+.search-bar::placeholder { color: var(--muted); }
+
+.filter-row {
+  display: flex; flex-direction: row;
+  gap: 8px; padding: 0 16px 12px;
+  overflow-x: auto; flex-shrink: 0;
+}
+.filter-chip {
+  padding: 7px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  background: var(--input);
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, color .15s;
+}
+.filter-chip.active { background: var(--accent); color: #fff; }
+
+#dialer-call-list {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 355px;
+  transition: padding-bottom .25s ease;
+}
+#dialer-call-list.pad-collapsed { padding-bottom: 80px; }
+
+#dial-panel {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: var(--bg);
+  z-index: 50;
+  transition: transform .25s ease;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--border);
+}
+#dial-panel.collapsed { transform: translateY(110%); pointer-events: none; }
+
+/* Favourites strip */
+.section-label {
+  font-size: 11px; color: var(--muted);
+  letter-spacing: 1px; text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.favourites-row { display: flex; gap: 16px; overflow-x: auto; }
+.fav-item {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 6px;
+  cursor: pointer; flex-shrink: 0;
+}
+.fav-avatar {
+  width: 48px; height: 48px;
+  border-radius: 50%; background: var(--input);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 600; color: var(--text);
+  position: relative;
+}
+.fav-dot {
+  position: absolute; bottom: 2px; right: 2px;
+  width: 10px; height: 10px;
+  background: var(--accent); border-radius: 50%;
+  border: 2px solid var(--bg);
+}
+.fav-name { font-size: 11px; color: var(--muted); max-width: 56px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Dial pad */
+.number-display {
+  padding: 8px 24px 4px;
+  text-align: center; min-height: 44px;
+  font-size: clamp(20px, 6vw, 30px);
+  font-weight: 300; color: var(--text);
+  letter-spacing: 3px; word-break: break-all;
+}
+.number-hint {
+  text-align: center; font-size: 12px;
+  color: var(--muted); height: 16px; margin-bottom: 6px;
+}
+.dialpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, var(--dial-btn));
+  justify-content: center;
+  gap: var(--dial-gap);
+  padding: 0;
+  align-content: center;
+}
+.dial-btn {
+  width: var(--dial-btn);
+  height: var(--dial-btn);
+  border-radius: 50%; background: var(--input);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  cursor: pointer;
+  transition: background 0.1s, transform 0.1s;
+}
+.dial-btn:active { background: var(--panel); transform: scale(0.93); }
+.dial-digit {
+  font-size: clamp(16px, 4.5vw, 22px);
+  font-weight: 400; color: var(--text); line-height: 1;
+}
+.dial-letters {
+  font-size: clamp(7px, 1.8vw, 9px);
+  color: var(--muted); margin-top: 2px; letter-spacing: 0.5px;
+}
+.dialpad-bottom-row {
+  display: grid;
+  grid-template-columns: repeat(3, var(--dial-btn));
+  justify-content: center;
+  gap: var(--dial-gap);
+  padding: 8px 0 10px;
+}
+.dial-action-btn {
+  width: var(--dial-btn);
+  height: var(--dial-btn);
+  border-radius: 50%; background: var(--input);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 20px;
+  touch-action: manipulation;
+}
+.call-btn {
+  background: var(--accent);
+  box-shadow: 0 4px 20px var(--shadow);
+}
+.call-btn:active { background: var(--accent-strong); }
+.spacer-btn { background: transparent; box-shadow: none; }
+
+/* ---------- 9-dot FAB ---------- */
+#dots-fab {
+  position: fixed;
+  bottom: 80px; right: 20px;
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: none;
+  align-items: center; justify-content: center;
+  box-shadow: 0 4px 16px var(--shadow);
+  z-index: 200;
+  cursor: pointer;
+  opacity: 0; transform: scale(0.7);
+  transition: opacity .2s ease, transform .2s ease;
+}
+#dots-fab.visible { display: flex; opacity: 1; transform: scale(1); }
+.dots-grid { display: grid; grid-template-columns: repeat(3, 6px); gap: 4px; }
+.dots-grid span { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+
+/* ---------- LISTS ---------- */
+.call-row {
+  display: flex; align-items: center;
+  padding: 12px 16px; gap: 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background .1s;
+  min-height: 68px;
+}
+.call-row:active { background: var(--panel); }
+.call-avatar {
+  width: 44px; height: 44px;
+  border-radius: 50%; background: var(--input);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 600; color: var(--text);
+  flex-shrink: 0;
+}
+.call-avatar.spam { background: rgba(255,107,107,.18); color: var(--danger); }
+.call-info { flex: 1; min-width: 0; }
+.call-name {
+  font-size: 15px; font-weight: 500; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.call-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.call-incoming { color: var(--accent); }
+.call-outgoing { color: var(--info); }
+.call-missed { color: var(--danger); font-weight: 600; }
+.call-spam { color: var(--danger); }
+.call-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.call-duration { font-size: 12px; color: var(--muted); }
+.call-mini-btn {
+  width: 32px; height: 32px;
+  border-radius: 50%; background: var(--accent-dim);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+
+.contact-row {
+  display: flex; align-items: center;
+  padding: 10px 16px; gap: 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  min-height: 64px;
+}
+.contact-row:active { background: var(--panel); }
+.contact-avatar {
+  width: 44px; height: 44px;
+  border-radius: 50%; background: var(--input);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 600; flex-shrink: 0;
+}
+.contact-info { flex: 1; min-width: 0; }
+.contact-name {
+  font-size: 15px; font-weight: 500; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.contact-number { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.contact-actions { display: flex; gap: 8px; }
+
+.alpha-header {
+  padding: 6px 16px 4px;
+  font-size: 12px; color: var(--accent);
+  font-weight: 600; background: var(--bg);
+  position: sticky; top: 0;
+}
+
+.empty-state {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 10px; color: var(--muted); padding: 40px;
+}
+.empty-icon { font-size: 48px; }
+.empty-title { font-size: 15px; color: var(--text-dim); }
+.empty-sub { font-size: 12px; color: var(--muted); text-align: center; }
+
+/* ---------- OVERLAY SHEETS ---------- */
+.overlay {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 300;
+  display: none;
+  flex-direction: column;
+  overflow-y: auto;
+  transition: transform .25s ease;
+  transform: translateX(100%);
+}
+.overlay.open { display: flex; transform: translateX(0); }
+
+/* Bottom action sheet */
+.action-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  background: var(--bg-2);
+  border-top-left-radius: 18px;
+  border-top-right-radius: 18px;
+  z-index: 400;
+  transform: translateY(100%);
+  transition: transform .25s ease;
+  padding: 8px 8px calc(12px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -6px 30px var(--shadow);
+}
+.action-sheet.open { transform: translateY(0); }
+.sheet-title {
+  font-size: 12px; color: var(--muted); text-align: center;
+  padding: 10px 0; text-transform: uppercase; letter-spacing: 1px;
+}
+.sheet-btn {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px;
+  font-size: 15px; color: var(--text);
+  cursor: pointer; border-radius: 12px;
+  min-height: 48px;
+}
+.sheet-btn:active { background: var(--input); }
+.sheet-btn .si { font-size: 18px; width: 24px; text-align: center; }
+.sheet-btn.danger { color: var(--danger); }
+.sheet-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,.55);
+  z-index: 350; opacity: 0; pointer-events: none;
+  transition: opacity .2s ease;
+}
+.sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+
+/* ---------- PROFILE ---------- */
+.profile-header {
+  padding: 12px 16px;
+  display: flex; align-items: center; gap: 8px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.profile-back {
+  font-size: 24px; cursor: pointer;
+  color: var(--accent); padding: 4px 8px;
+  min-height: 48px; display: flex; align-items: center;
+}
+.profile-header .screen-title { flex: 1; }
+.profile-body {
+  display: flex; flex-direction: column;
+  align-items: center; padding: 24px 16px 16px;
+}
+.profile-avatar {
+  width: 88px; height: 88px;
+  border-radius: 50%; background: var(--input);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; font-weight: 700; color: var(--accent);
+  margin-bottom: 14px;
+}
+.profile-name { font-size: 22px; font-weight: 600; color: var(--text); margin-bottom: 4px; text-align: center; }
+.profile-number { font-size: 14px; color: var(--muted); margin-bottom: 20px; }
+.profile-actions {
+  display: flex; gap: 20px;
+  flex-wrap: wrap; justify-content: center;
+  margin-bottom: 8px;
+}
+.profile-action-btn {
+  width: 60px; height: 60px;
+  border-radius: 50%; background: var(--accent-dim);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  cursor: pointer; gap: 2px;
+  transition: background .1s;
+  color: var(--accent);
+}
+.profile-action-btn:active { background: var(--input); }
+.profile-action-btn .pa-icon { font-size: 20px; }
+.profile-action-btn .pa-label { font-size: 9px; color: var(--muted); }
+
+.profile-section { padding: 16px; border-top: 1px solid var(--border); }
+.profile-section-title {
+  font-size: 12px; color: var(--accent);
+  text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: 10px;
+}
+.profile-note-input {
+  width: 100%; background: var(--input);
+  border: none; border-radius: 8px;
+  padding: 10px; color: var(--text);
+  font-size: 14px; resize: vertical;
+  min-height: 60px; outline: none;
+  -webkit-user-select: text; user-select: text;
+}
+.profile-history-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
+}
+.ph-type { width: 22px; font-size: 14px; }
+.ph-meta { flex: 1; }
+.ph-line1 { font-size: 13px; color: var(--text); }
+.ph-line2 { font-size: 11px; color: var(--muted); }
+.ph-dur { font-size: 12px; color: var(--muted); }
+
+.profile-action-list { display: flex; flex-direction: column; }
+.profile-action-list .sheet-btn { border-bottom: 1px solid var(--border); border-radius: 0; }
+
+/* ---------- STATS ---------- */
+.stats-content { padding: 0 16px; flex: 1; overflow-y: auto; }
+.month-selector {
+  display: flex; align-items: center;
+  justify-content: center; gap: 20px;
+  padding: 6px 0 14px; flex-shrink: 0;
+}
+.month-arrow { font-size: 20px; color: var(--accent); cursor: pointer; padding: 6px 12px; }
+.month-label { font-size: 16px; color: var(--text); font-weight: 500; }
+
+.stat-card-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.stat-row {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--card); border-radius: 12px; padding: 14px 16px;
+}
+.stat-ico { width: 36px; height: 36px; border-radius: 10px; background: var(--accent-dim); display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+.stat-info { flex: 1; }
+.stat-info .sl { font-size: 12px; color: var(--muted); }
+.stat-info .sv { font-size: 22px; font-weight: 700; color: var(--text); }
+
+.stats-section-title {
+  font-size: 13px; color: var(--accent);
+  margin: 4px 0 12px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: .5px;
+}
+.most-called-list, .longest-list, .breakdown-list {
+  display: flex; flex-direction: column;
+  gap: 10px; margin-bottom: 20px;
+}
+.most-called-row, .longest-row { display: flex; align-items: center; gap: 12px; }
+.rank-num { font-size: 14px; color: var(--accent); font-weight: 700; width: 18px; }
+.mc-avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%; background: var(--input);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 600;
+}
+.mc-name { flex: 1; font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-count { font-size: 12px; color: var(--muted); }
+.breakdown-row { display: flex; align-items: center; gap: 10px; }
+.breakdown-label { font-size: 13px; color: var(--text-dim); width: 70px; }
+.breakdown-bar-bg {
+  flex: 1; height: 6px;
+  background: var(--input); border-radius: 3px; overflow: hidden;
+}
+.breakdown-bar-fill { height: 100%; background: var(--accent); border-radius: 3px; }
+.breakdown-count { font-size: 12px; color: var(--muted); width: 30px; text-align: right; }
+
+.stats-cta {
+  background: var(--card); border-radius: 12px;
+  padding: 18px; text-align: center; margin-bottom: 20px;
+}
+.stats-cta .sc-title { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+.stats-cta .sc-sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+
+/* ---------- SETTINGS ---------- */
+.settings-content { flex: 1; overflow-y: auto; padding: 0 16px 24px; }
+.settings-group { margin-bottom: 22px; }
+.settings-group-title {
+  font-size: 12px; color: var(--accent);
+  text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: 6px; font-weight: 600;
+}
+.setting-row {
+  display: flex; align-items: center;
+  padding: 13px 0; gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.setting-label { flex: 1; font-size: 14px; color: var(--text); }
+.setting-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.toggle {
+  width: 48px; height: 26px;
+  background: var(--input); border-radius: 13px;
+  position: relative; cursor: pointer;
+  transition: background .2s;
+  flex-shrink: 0;
+}
+.toggle.on { background: var(--accent); }
+.toggle-knob {
+  width: 22px; height: 22px;
+  background: #fff; border-radius: 50%;
+  position: absolute; top: 2px; left: 2px;
+  transition: left .2s;
+}
+.toggle.on .toggle-knob { left: 24px; }
+.settings-textarea {
+  width: 100%; background: var(--input);
+  border: none; border-radius: 8px;
+  padding: 10px; color: var(--text);
+  font-size: 13px; resize: vertical;
+  min-height: 70px; outline: none;
+  margin-top: 8px;
+  -webkit-user-select: text; user-select: text;
+}
+.btn-small {
+  padding: 10px 18px;
+  background: var(--accent);
+  color: #fff; border: none;
+  border-radius: 10px; font-size: 13px;
+  cursor: pointer; flex-shrink: 0;
+  min-height: 44px;
+}
+.btn-small:active { background: var(--accent-strong); }
+.btn-outline {
+  padding: 10px 16px;
+  background: transparent;
+  color: var(--accent); border: 1px solid var(--accent);
+  border-radius: 10px; font-size: 13px;
+  cursor: pointer; margin-top: 8px;
+  min-height: 44px;
+}
+.blocked-list { margin-top: 8px; }
+.blocked-row {
+  display: flex; align-items: center;
+  padding: 9px 0; gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.blocked-number { flex: 1; font-size: 14px; color: var(--text); word-break: break-all; }
+.blocked-remove { color: var(--danger); cursor: pointer; font-size: 18px; padding: 4px 10px; }
+.add-blocked-row { display: flex; gap: 8px; margin-top: 10px; }
+.add-blocked-input {
+  flex: 1; background: var(--input);
+  border: none; border-radius: 10px;
+  padding: 10px 12px; color: var(--text);
+  font-size: 14px; outline: none;
+  -webkit-user-select: text; user-select: text;
+}
+
+.segment {
+  display: flex; background: var(--input);
+  border-radius: 12px; padding: 3px; gap: 3px;
+  margin-top: 6px;
+}
+.segment .seg {
+  flex: 1; text-align: center;
+  padding: 9px 0; border-radius: 9px;
+  font-size: 13px; color: var(--muted);
+  cursor: pointer;
+}
+.segment .seg.active { background: var(--accent); color: #fff; }
+
+.perm-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid var(--border);
+}
+.perm-label { flex: 1; font-size: 13px; color: var(--text); }
+.perm-state { font-size: 12px; padding: 3px 10px; border-radius: 10px; }
+.perm-granted { color: var(--accent); background: var(--accent-dim); }
+.perm-denied { color: var(--danger); background: rgba(255,107,107,.15); }
+.about-line { font-size: 13px; color: var(--text-dim); padding: 4px 0; }
+
+/* ---------- LOADING ---------- */
+#loading {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 999; gap: 16px;
+  opacity: 1; transition: opacity .4s ease;
+}
+#loading.fade-out { opacity: 0; pointer-events: none; }
+.loading-title { font-size: 28px; font-weight: 700; color: var(--accent); }
+.loading-sub { font-size: 13px; color: var(--muted); }
+
+/* ---------- TOAST ---------- */
+#toast {
+  position: fixed; bottom: 96px; left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  background: var(--panel); color: var(--text);
+  padding: 10px 18px; border-radius: 20px;
+  font-size: 13px; z-index: 600;
+  opacity: 0; pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease;
+  box-shadow: 0 4px 18px var(--shadow);
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------- RESPONSIVE ---------- */
+@media (max-width: 360px) {
+  .fav-avatar { width: 40px; height: 40px; font-size: 14px; }
+  .dial-digit { font-size: 16px; }
+  .number-display { font-size: 20px; padding: 6px 16px 2px; }
+  .profile-avatar { width: 64px; height: 64px; font-size: 26px; }
+}
+@media (min-width: 600px) {
+  .stat-card-list, .most-called-list, .longest-list, .breakdown-list { max-width: 500px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- LOADING -->
+  <div id="loading">
+    <div class="loading-title">ADialer</div>
+    <div class="loading-sub">Loading your calls...</div>
+  </div>
+
+  <!-- SCREEN 1: DIALER (merged with recents) -->
+  <div id="screen-dialer" class="screen active">
+    <div class="screen-header">
+      <div class="screen-title">Dialer</div>
+      <div class="header-btn" id="settings-gear" onclick="openSettings()">⚙️</div>
+    </div>
+    <input type="text" class="search-bar" id="dialer-search"
+      placeholder="Search contacts &amp; calls" oninput="onDialerSearch(this.value)">
+    <div class="filter-row">
+      <div class="filter-chip active" id="filter-all" onclick="filterCalls('all')">All</div>
+      <div class="filter-chip" id="filter-missed" onclick="filterCalls('missed')">Missed</div>
+      <div class="filter-chip" id="filter-spam" onclick="filterCalls('spam')">Spam</div>
+    </div>
+
+    <div id="dialer-call-list"></div>
+
+    <div id="dial-panel">
+      <div class="number-display" id="number-display"></div>
+      <div class="number-hint" id="number-hint"></div>
+      <div class="dialpad-grid">
+        <div class="dial-btn" onclick="dialPress('1')"><div class="dial-digit">1</div><div class="dial-letters">&nbsp;</div></div>
+        <div class="dial-btn" onclick="dialPress('2')"><div class="dial-digit">2</div><div class="dial-letters">ABC</div></div>
+        <div class="dial-btn" onclick="dialPress('3')"><div class="dial-digit">3</div><div class="dial-letters">DEF</div></div>
+        <div class="dial-btn" onclick="dialPress('4')"><div class="dial-digit">4</div><div class="dial-letters">GHI</div></div>
+        <div class="dial-btn" onclick="dialPress('5')"><div class="dial-digit">5</div><div class="dial-letters">JKL</div></div>
+        <div class="dial-btn" onclick="dialPress('6')"><div class="dial-digit">6</div><div class="dial-letters">MNO</div></div>
+        <div class="dial-btn" onclick="dialPress('7')"><div class="dial-digit">7</div><div class="dial-letters">PQRS</div></div>
+        <div class="dial-btn" onclick="dialPress('8')"><div class="dial-digit">8</div><div class="dial-letters">TUV</div></div>
+        <div class="dial-btn" onclick="dialPress('9')"><div class="dial-digit">9</div><div class="dial-letters">WXYZ</div></div>
+        <div class="dial-btn" onclick="dialPress('*')"><div class="dial-digit">*</div><div class="dial-letters">&nbsp;</div></div>
+        <div class="dial-btn" onclick="dialPress('0')"><div class="dial-digit">0</div><div class="dial-letters">+</div></div>
+        <div class="dial-btn" onclick="dialPress('#')"><div class="dial-digit">#</div><div class="dial-letters">&nbsp;</div></div>
+      </div>
+      <div class="dialpad-bottom-row">
+        <div class="dial-action-btn spacer-btn"></div>
+        <div class="dial-action-btn call-btn" id="call-btn">📞</div>
+        <div class="dial-action-btn" id="delete-btn">⌫</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: CONTACTS -->
+  <div id="screen-contacts" class="screen">
+    <div class="screen-header">
+      <div class="screen-title">Contacts</div>
+      <div class="header-btn" onclick="addContact()">➕</div>
+    </div>
+    <input type="text" class="search-bar" id="search-input"
+      placeholder="Search name or number" oninput="searchContacts(this.value)">
+    <div id="favourites-section-contacts" style="display:none">
+      <div class="section-label" style="padding:0 16px 6px;">Favourites</div>
+      <div id="favourites-row-contacts" class="favourites-row" style="padding:0 16px 10px;"></div>
+    </div>
+    <div class="contacts-list" id="contacts-list"></div>
+  </div>
+
+  <!-- SCREEN 3: STATS -->
+  <div id="screen-stats" class="screen">
+    <div class="screen-header"><div class="screen-title">Stats</div></div>
+    <div class="stats-content">
+      <div class="month-selector">
+        <div class="month-arrow" onclick="changeMonth(-1)">◀</div>
+        <div class="month-label" id="month-label"></div>
+        <div class="month-arrow" onclick="changeMonth(1)">▶</div>
+      </div>
+      <div id="stats-body"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV (3 tabs) -->
+  <nav id="bottom-nav">
+    <div class="nav-item active" onclick="switchTab('dialer',this)">
+      <div class="nav-icon">⌨️</div>
+      <div class="nav-label">Dialer</div>
+      <div class="nav-indicator"></div>
+    </div>
+    <div class="nav-item" onclick="switchTab('contacts',this)">
+      <div class="nav-icon">👤</div>
+      <div class="nav-label">Contacts</div>
+      <div class="nav-indicator"></div>
+    </div>
+    <div class="nav-item" onclick="switchTab('stats',this)">
+      <div class="nav-icon">📊</div>
+      <div class="nav-label">Stats</div>
+      <div class="nav-indicator"></div>
+    </div>
+  </nav>
+
+  <!-- 9-dot FAB -->
+  <div id="dots-fab" onclick="expandDialPanel()">
+    <div class="dots-grid">
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+    </div>
+  </div>
+
+  <!-- SETTINGS OVERLAY -->
+  <div id="screen-settings" class="overlay">
+    <div class="profile-header">
+      <div class="profile-back" onclick="closeSettings()">←</div>
+      <div class="screen-title">Settings</div>
+    </div>
+    <div class="settings-content">
+      <div class="settings-group">
+        <div class="settings-group-title">Auto-Reply to Missed Calls</div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Send SMS on missed call</div>
+            <div class="setting-sub">Auto-reply only when you miss a call</div>
+          </div>
+          <div class="toggle" id="toggle-autoreply" onclick="toggleAutoReply()">
+            <div class="toggle-knob"></div>
+          </div>
+        </div>
+        <textarea class="settings-textarea" id="autoreply-message"
+          placeholder="Hi! I missed your call. I'll call you back soon."></textarea>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px;">
+          <div style="font-size:11px;color:var(--muted);">Saved automatically on change</div>
+          <button class="btn-small" onclick="saveAutoReplyMessage()">Save</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title">Spam &amp; Blocking</div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Block unknown numbers</div>
+            <div class="setting-sub">Reject calls from numbers not in your contacts</div>
+          </div>
+          <div class="toggle" id="toggle-blockunknown" onclick="toggleBlockUnknown()">
+            <div class="toggle-knob"></div>
+          </div>
+        </div>
+        <div class="blocked-list" id="blocked-list"></div>
+        <div class="add-blocked-row">
+          <input type="text" class="add-blocked-input"
+            id="add-blocked-input" placeholder="Add a number to block" style="-webkit-user-select:text;user-select:text;">
+          <button class="btn-small" onclick="addBlockedNumberUI()">Block</button>
+        </div>
+        <button class="btn-outline" onclick="refreshSpamOnline()">🔄 Refresh Spam List Online</button>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title">Display</div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Theme</div>
+          </div>
+        </div>
+        <div class="segment" id="theme-segment">
+          <div class="seg" data-theme-opt="dark" onclick="setTheme('dark')">Dark</div>
+          <div class="seg" data-theme-opt="light" onclick="setTheme('light')">Light</div>
+          <div class="seg" data-theme-opt="system" onclick="setTheme('system')">System</div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Show call duration in list</div>
+          </div>
+          <div class="toggle" id="toggle-duration" onclick="toggleShowDurations()">
+            <div class="toggle-knob"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title">About</div>
+        <div id="about-box"></div>
+        <div class="settings-group-title" style="margin-top:16px;">Permissions</div>
+        <div id="permissions-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE OVERLAY -->
+  <div id="profile-screen" class="overlay">
+    <div class="profile-header">
+      <div class="profile-back" onclick="closeProfile()">←</div>
+      <div class="screen-title">Contact</div>
+      <div class="header-btn" id="profile-star" onclick="toggleProfileFav()" style="font-size:22px;">☆</div>
+      <div class="header-btn" onclick="openProfileMenu()" style="font-size:22px;">⋮</div>
+    </div>
+    <div class="profile-body">
+      <div class="profile-avatar" id="profile-avatar"></div>
+      <div class="profile-name" id="profile-name"></div>
+      <div class="profile-number" id="profile-number"></div>
+      <div class="profile-actions" id="profile-actions"></div>
+    </div>
+    <div class="profile-section">
+      <div class="profile-section-title">Note</div>
+      <textarea class="profile-note-input" id="profile-note"
+        placeholder="Add a note about this contact..."></textarea>
+    </div>
+    <div class="profile-section">
+      <div class="profile-section-title">Recent Calls</div>
+      <div id="profile-history"></div>
+    </div>
+    <div class="profile-section">
+      <div class="profile-section-title">Actions</div>
+      <div class="profile-action-list" id="profile-actions-list"></div>
+    </div>
+  </div>
+
+  <!-- CONTEXT ACTION SHEET -->
+  <div class="sheet-backdrop" id="sheet-backdrop" onclick="closeSheets()"></div>
+  <div class="action-sheet" id="action-sheet">
+    <div class="sheet-title" id="action-sheet-title"></div>
+    <div id="action-sheet-buttons"></div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast"></div>
+</div>
+
+<script>
+// ===== STATE =====
+let currentNumber = '';
+let allContacts = [];
+let allCalls = [];
+let currentMonthOffset = 0;
+let dialPanelCollapsed = false;
+let deleteTimer = null;
+let deleteLongPressed = false;
+let profileCurrentNumber = '';
+let profileCurrentName = '';
+let currentFilterType = 'all';
+let dialerSearch = '';
+let pendingPermissionKind = null;
+
+const T9MAP = { '2':'abc','3':'def','4':'ghi','5':'jkl','6':'mno','7':'pqrs','8':'tuv','9':'wxyz' };
+
+// ===== HELPERS =====
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+function clearNode(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(function(){ t.classList.remove('show'); }, 1800);
+}
+function safeStorageGet(key, fallback) {
+  try { return localStorage.getItem(key); } catch(e) { return null; }
+}
+function safeStorageSet(key, value) {
+  try { localStorage.setItem(key, value); } catch(e) {}
+}
+
+// ===== TAB SWITCHING =====
+function switchTab(name, el) {
+  document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
+  document.querySelectorAll('.nav-item').forEach(function(n){ n.classList.remove('active'); });
+  document.getElementById('screen-' + name).classList.add('active');
+  if (el) el.classList.add('active');
+
+  const dotsFab = document.getElementById('dots-fab');
+  if (name === 'dialer') {
+    loadCallHistory();
+    dotsFab.classList.toggle('visible', dialPanelCollapsed);
+  } else {
+    dotsFab.classList.remove('visible');
+  }
+  if (name === 'contacts') ensureContacts();
+  if (name === 'stats') loadStats();
+}
+
+// ===== DIAL PAD =====
+function dialPress(digit) {
+  currentNumber += digit;
+  document.getElementById('number-display').textContent = currentNumber;
+  updateNumberContext();
+}
+
+function dialDelete() {
+  currentNumber = currentNumber.slice(0, -1);
+  document.getElementById('number-display').textContent = currentNumber;
+  updateNumberContext();
+}
+
+function dialClearAll() {
+  currentNumber = '';
+  document.getElementById('number-display').textContent = '';
+  document.getElementById('number-hint').textContent = '';
+  updateNumberContext();
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+
+function updateNumberContext() {
+  lookupNumber(currentNumber);
+  renderVisibleCalls();
+}
+
+function lookupNumber(num) {
+  const hint = document.getElementById('number-hint');
+  if (!num || num.length < 2) {
+    hint.textContent = '';
+    hint.onclick = null;
+    return;
+  }
+  const m = allContacts.find(function(c){
+    return t9Matches((c.name || '').toLowerCase().replace(/\s/g,''), num);
+  });
+  if (m) {
+    hint.textContent = m.name + '  ' + m.number;
+    hint.style.color = 'var(--accent)';
+    hint.style.cursor = 'pointer';
+    hint.onclick = function(){
+      currentNumber = m.number;
+      document.getElementById('number-display').textContent = m.number;
+      hint.textContent = '';
+      hint.onclick = null;
+      renderVisibleCalls();
+    };
+  } else {
+    hint.textContent = '';
+    hint.onclick = null;
+  }
+}
+
+function t9Matches(name, digits) {
+  if (!digits || digits.length < 1 || name.length < digits.length) return false;
+  for (let i = 0; i < digits.length; i++) {
+    const d = digits[i];
+    if (!T9MAP[d]) return false;
+    if (!T9MAP[d].includes(name[i])) return false;
+  }
+  return true;
+}
+
+function onDialerSearch(q) {
+  dialerSearch = q.toLowerCase();
+  renderVisibleCalls();
+}
+
+function renderVisibleCalls() {
+  const list = document.getElementById('dialer-call-list');
+  let data = allCalls;
+  if (currentFilterType !== 'all') data = data.filter(function(c){ return c.type === currentFilterType; });
+  if (dialerSearch) data = data.filter(function(c){
+    return (c.name || '').toLowerCase().includes(dialerSearch) || (c.number || '').includes(dialerSearch);
+  });
+  if (currentNumber && currentNumber.length > 0) {
+    data = data.filter(function(c){
+      return (c.number || '').includes(currentNumber) || t9Matches((c.name || '').toLowerCase().replace(/\s/g,''), currentNumber);
+    });
+  }
+  renderCalls(data, list);
+}
+
+// ===== CALL BUTTON (short = dial, long = SIM picker) =====
+(function setupCallButton() {
+  const btn = document.getElementById('call-btn');
+  if (!btn) return;
+  let timer = null, long = false;
+
+  btn.addEventListener('pointerdown', function(e){
+    long = false;
+    timer = setTimeout(function(){
+      long = true;
+      showSimPicker();
+    }, 600);
+  });
+  btn.addEventListener('pointerup', function(){
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (!long) dialCall();
+  });
+  btn.addEventListener('pointercancel', function(){
+    if (timer) { clearTimeout(timer); timer = null; }
+  });
+  btn.addEventListener('pointerleave', function(){
+    if (timer) { clearTimeout(timer); timer = null; }
+  });
+})();
+
+function dialCall() {
+  if (!currentNumber) { toast('Dial a number first'); return; }
+  if (window.AndroidBridge) {
+    AndroidBridge.makeCall(currentNumber);
+  } else {
+    toast('Would call ' + currentNumber);
+  }
+  dialClearAll();
+}
+
+function showSimPicker() {
+  if (!window.AndroidBridge) { dialCall(); return; }
+  let sims = [];
+  try { sims = JSON.parse(AndroidBridge.getSimCards() || '[]'); } catch(e) { sims = []; }
+  if (sims.length <= 1) { dialCall(); return; }
+  if (!currentNumber) { toast('Dial a number first'); return; }
+  const sheet = document.getElementById('action-sheet');
+  document.getElementById('action-sheet-title').textContent = 'Call with';
+  const box = document.getElementById('action-sheet-buttons');
+  clearNode(box);
+  sims.forEach(function(s){
+    const row = el('div', 'sheet-btn');
+    row.appendChild(el('span', 'si', '📡'));
+    row.appendChild(el('span', null, s.displayName || ('SIM ' + (s.slotIndex + 1))));
+    row.addEventListener('click', function(){
+      closeSheets();
+      AndroidBridge.makeCallWithSim(currentNumber, s.slotIndex);
+      dialClearAll();
+    });
+    box.appendChild(row);
+  });
+  document.getElementById('sheet-backdrop').classList.add('open');
+  sheet.classList.add('open');
+}
+
+// ===== LONG-PRESS DELETE =====
+(function setupDeleteBtn() {
+  const btn = document.getElementById('delete-btn');
+  if (!btn) return;
+  btn.addEventListener('pointerdown', function(){
+    deleteLongPressed = false;
+    deleteTimer = setTimeout(function(){
+      deleteLongPressed = true;
+      dialClearAll();
+    }, 2000);
+  });
+  btn.addEventListener('pointerup', function(){
+    if (deleteTimer) { clearTimeout(deleteTimer); deleteTimer = null; }
+    if (!deleteLongPressed) dialDelete();
+  });
+  btn.addEventListener('pointercancel', function(){
+    if (deleteTimer) { clearTimeout(deleteTimer); deleteTimer = null; }
+  });
+  btn.addEventListener('pointerleave', function(){
+    if (deleteTimer) { clearTimeout(deleteTimer); deleteTimer = null; }
+  });
+})();
+
+// ===== DIAL PANEL COLLAPSE =====
+function collapseDialPanel() {
+  if (dialPanelCollapsed) return;
+  dialPanelCollapsed = true;
+  document.getElementById('dial-panel').classList.add('collapsed');
+  document.getElementById('dialer-call-list').classList.add('pad-collapsed');
+  document.getElementById('dots-fab').classList.add('visible');
+}
+function expandDialPanel() {
+  dialPanelCollapsed = false;
+  document.getElementById('dial-panel').classList.remove('collapsed');
+  document.getElementById('dialer-call-list').classList.remove('pad-collapsed');
+  document.getElementById('dots-fab').classList.remove('visible');
+}
+(function setupScrollCollapse() {
+  const callList = document.getElementById('dialer-call-list');
+  if (!callList) return;
+  let last = 0;
+  callList.addEventListener('scroll', function(){
+    const st = callList.scrollTop;
+    if (st > 60 && st > last) collapseDialPanel();
+    else if (st < 20) expandDialPanel();
+    last = st;
+  }, { passive: true });
+})();
+
+// ===== FAVOURITES =====
+function getFavs() {
+  try {
+    const raw = safeStorageGet('adialer_favourites', null);
+    return raw ? JSON.parse(raw) : [];
+  } catch(e) { return []; }
+}
+function saveFavs(list) { safeStorageSet('adialer_favourites', JSON.stringify(list)); }
+function isFav(number) { return getFavs().some(function(f){ return f.number === number; }); }
+function toggleFav(name, number) {
+  let favs = getFavs();
+  const idx = favs.findIndex(function(f){ return f.number === number; });
+  if (idx >= 0) favs.splice(idx, 1);
+  else favs.unshift({ name: name, number: number });
+  saveFavs(favs);
+  loadFavourites();
+  updateProfileFavStar();
+  return idx < 0;
+}
+function loadFavourites() {
+  let favs = getFavs();
+  if (favs.length === 0 && allContacts.length > 0) {
+    favs = allContacts.slice(0, 3).map(function(c){ return { name: c.name, number: c.number }; });
+  }
+  // Favourites strip lives on the Contacts tab only (user preference)
+  const cRow = document.getElementById('favourites-row-contacts');
+  if (cRow) {
+    renderFavStrip(cRow, favs);
+    const sec = document.getElementById('favourites-section-contacts');
+    if (sec) sec.style.display = favs.length > 0 ? 'block' : 'none';
+  }
+}
+function renderFavStrip(row, favs) {
+  clearNode(row);
+  favs.forEach(function(f){
+    const item = el('div', 'fav-item');
+    const av = el('div', 'fav-avatar', (f.name || '?')[0].toUpperCase());
+    const dot = el('div', 'fav-dot');
+    av.appendChild(dot);
+    item.appendChild(av);
+    item.appendChild(el('div', 'fav-name', (f.name || '').split(' ')[0]));
+    item.addEventListener('click', function(){
+      currentNumber = f.number;
+      document.getElementById('number-display').textContent = f.number;
+      expandDialPanel();
+      switchTab('dialer');
+      var navs = document.querySelectorAll('.nav-item');
+      if (navs.length) navs[0].classList.add('active');
+      renderVisibleCalls();
+    });
+    row.appendChild(item);
+  });
+}
+
+// ===== CONTACTS =====
+function ensureContacts() {
+  if (!window.AndroidBridge) { loadContacts(); return; }
+  if (AndroidBridge.hasPermission && AndroidBridge.hasPermission('android.permission.READ_CONTACTS')) {
+    loadContacts();
+  } else {
+    requestPermission('android.permission.READ_CONTACTS', 'contacts');
+  }
+}
+function loadContacts() {
+  const list = document.getElementById('contacts-list');
+  if (window.AndroidBridge) {
+    try {
+      allContacts = JSON.parse(AndroidBridge.getContacts());
+      renderContacts(allContacts, list);
+    } catch(e) {
+      allContacts = getDemoContacts();
+      renderContacts(allContacts, list);
+    }
+  } else {
+    allContacts = getDemoContacts();
+    renderContacts(allContacts, list);
+  }
+  loadFavourites();
+}
+function searchContacts(q) {
+  const list = document.getElementById('contacts-list');
+  const lq = q.toLowerCase();
+  const filtered = allContacts.filter(function(c){
+    return (c.name || '').toLowerCase().includes(lq) || (c.number || '').includes(lq);
+  });
+  renderContacts(filtered, list);
+}
+function renderContacts(contacts, container) {
+  clearNode(container);
+  if (!contacts.length) {
+    container.appendChild(el('div', 'empty-state', 'No contacts found'));
+    return;
+  }
+  let lastLetter = '';
+  contacts.slice().sort(function(a,b){ return (a.name||'').localeCompare(b.name||''); }).forEach(function(c){
+    const first = (c.name || '?')[0].toUpperCase();
+    if (first !== lastLetter) {
+      lastLetter = first;
+      container.appendChild(el('div', 'alpha-header', first));
+    }
+    const row = el('div', 'contact-row');
+    row.appendChild(el('div', 'contact-avatar', c.initials || first));
+    const info = el('div', 'contact-info');
+    info.appendChild(el('div', 'contact-name', c.name));
+    info.appendChild(el('div', 'contact-number', c.number));
+    row.appendChild(info);
+    const acts = el('div', 'contact-actions');
+    const callBtn = el('div', 'contact-action-btn', '📞');
+    callBtn.className = 'call-mini-btn';
+    callBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      if (window.AndroidBridge) AndroidBridge.makeCall(c.number); else toast('Would call ' + c.number);
+    });
+    const waBtn = el('div', 'contact-action-btn', '💬');
+    waBtn.className = 'call-mini-btn';
+    waBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      if (window.AndroidBridge) AndroidBridge.openWhatsApp(c.number); else toast('WhatsApp ' + c.number);
+    });
+    acts.appendChild(callBtn);
+    acts.appendChild(waBtn);
+    row.appendChild(acts);
+    row.addEventListener('click', function(){ openProfile(c.name, c.number); });
+    container.appendChild(row);
+  });
+}
+function addContact() {
+  if (window.AndroidBridge) AndroidBridge.saveContact('', '');
+}
+
+// ===== CALL HISTORY =====
+function loadCallHistory() {
+  if (window.AndroidBridge) {
+    try {
+      allCalls = JSON.parse(AndroidBridge.getCallHistory());
+      renderVisibleCalls();
+    } catch(e) {
+      allCalls = getDemoCalls();
+      renderVisibleCalls();
+    }
+  } else {
+    allCalls = getDemoCalls();
+    renderVisibleCalls();
+  }
+}
+function filterCalls(type) {
+  currentFilterType = type;
+  document.querySelectorAll('.filter-chip').forEach(function(c){ c.classList.remove('active'); });
+  document.getElementById('filter-' + type).classList.add('active');
+  renderVisibleCalls();
+}
+function renderCalls(calls, container) {
+  clearNode(container);
+  if (!calls.length) {
+    const empty = el('div', 'empty-state');
+    empty.appendChild(el('div', 'empty-icon', '📵'));
+    empty.appendChild(el('div', 'empty-title', 'No calls yet'));
+    empty.appendChild(el('div', 'empty-sub', 'Your call history will appear here'));
+    container.appendChild(empty);
+    return;
+  }
+  const showDur = getShowDurations();
+  calls.forEach(function(c){
+    const type = c.type || 'incoming';
+    const row = el('div', 'call-row');
+    const av = el('div', 'call-avatar' + (type === 'spam' ? ' spam' : ''), (c.name || '?')[0].toUpperCase());
+    row.appendChild(av);
+    const info = el('div', 'call-info');
+    info.appendChild(el('div', 'call-name', c.name || c.number));
+    const meta = el('div', 'call-meta');
+    const typeSpan = el('span', 'call-' + type,
+      (type === 'missed' ? '↙ Missed' : type === 'outgoing' ? '↗ Outgoing' : type === 'spam' ? '⚠ Spam' : '↙ Incoming'));
+    meta.appendChild(typeSpan);
+    meta.appendChild(document.createTextNode(' · ' + (c.date || '')));
+    info.appendChild(meta);
+    row.appendChild(info);
+    const right = el('div', 'call-right');
+    const dur = el('div', 'call-duration', c.duration || '');
+    dur.style.display = showDur ? '' : 'none';
+    const redial = el('div', 'call-mini-btn', '📞');
+    redial.addEventListener('click', function(e){
+      e.stopPropagation();
+      if (window.AndroidBridge) AndroidBridge.makeCall(c.number); else toast('Would call ' + c.number);
+    });
+    right.appendChild(dur);
+    right.appendChild(redial);
+    row.appendChild(right);
+    row.addEventListener('click', function(){ openProfile(c.name || c.number, c.number); });
+    row.addEventListener('contextmenu', function(e){ e.preventDefault(); showCallMenu(c); });
+    // long-press (600ms) opens the action sheet too
+    let pressTimer = null, pressed = false;
+    row.addEventListener('pointerdown', function(){
+      pressed = false;
+      pressTimer = setTimeout(function(){ pressed = true; showCallMenu(c); }, 600);
+    });
+    row.addEventListener('pointerup', function(){
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    });
+    row.addEventListener('pointerleave', function(){
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    });
+    container.appendChild(row);
+  });
+}
+
+// ===== ACTION SHEET =====
+function closeSheets() {
+  document.getElementById('action-sheet').classList.remove('open');
+  document.getElementById('sheet-backdrop').classList.remove('open');
+}
+function openSheet(title, items) {
+  document.getElementById('action-sheet-title').textContent = title;
+  const box = document.getElementById('action-sheet-buttons');
+  clearNode(box);
+  items.forEach(function(it){
+    const row = el('div', 'sheet-btn' + (it.danger ? ' danger' : ''));
+    row.appendChild(el('span', 'si', it.icon));
+    row.appendChild(el('span', null, it.label));
+    row.addEventListener('click', function(){
+      closeSheets();
+      if (it.fn) it.fn();
+    });
+    box.appendChild(row);
+  });
+  document.getElementById('sheet-backdrop').classList.add('open');
+  document.getElementById('action-sheet').classList.add('open');
+}
+
+function showCallMenu(c) {
+  const number = c.number;
+  openSheet(c.name || number, [
+    { icon: '📞', label: 'Call', fn: function(){ if (window.AndroidBridge) AndroidBridge.makeCall(number); } },
+    { icon: '💬', label: 'Message', fn: function(){ promptMessage(number); } },
+    { icon: '⭐', label: isFav(number) ? 'Remove favourite' : 'Add to favourite', fn: function(){ toggleFav(c.name || number, number); } },
+    { icon: '🚫', label: 'Add to spam', fn: function(){ blockNumber(number, 'added to spam'); } },
+    { icon: '🚫', label: 'Block number', fn: function(){ blockNumber(number, 'blocked'); } },
+    { icon: '📋', label: 'Copy number', fn: function(){ copyText(number); } }
+  ]);
+}
+
+function blockNumber(number, verb) {
+  if (window.AndroidBridge) {
+    AndroidBridge.addBlockedNumber(number);
+    toast('Number ' + verb);
+  }
+}
+
+function promptMessage(number) {
+  const msg = window.prompt('Message text:', '');
+  if (msg && window.AndroidBridge) AndroidBridge.sendSMS(number, msg);
+}
+
+function copyText(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); toast('Copied'); } catch(e) { toast('Copy failed'); }
+  document.body.removeChild(ta);
+}
+
+// ===== PROFILE =====
+function openProfile(name, number) {
+  profileCurrentNumber = number;
+  profileCurrentName = name || 'Unknown';
+  const screen = document.getElementById('profile-screen');
+  document.getElementById('profile-avatar').textContent = (name || '?')[0].toUpperCase();
+  document.getElementById('profile-name').textContent = profileCurrentName;
+  document.getElementById('profile-number').textContent = number || '';
+  updateProfileFavStar();
+
+  // Primary actions
+  const actions = document.getElementById('profile-actions');
+  clearNode(actions);
+  [ ['📞','Call'], ['💬','SMS'], ['📱','WhatsApp'] ].forEach(function(a){
+    const btn = el('div', 'profile-action-btn');
+    btn.appendChild(el('div', 'pa-icon', a[0]));
+    btn.appendChild(el('div', 'pa-label', a[1]));
+    btn.addEventListener('click', function(){
+      if (a[1] === 'Call') profileCall();
+      else if (a[1] === 'SMS') profileSMS();
+      else profileWhatsApp();
+    });
+    actions.appendChild(btn);
+  });
+
+  // Note
+  const noteEl = document.getElementById('profile-note');
+  if (window.AndroidBridge) noteEl.value = AndroidBridge.getContactNote(number) || '';
+  else noteEl.value = '';
+
+  // Recent calls with this number
+  const hist = document.getElementById('profile-history');
+  clearNode(hist);
+  const related = allCalls.filter(function(c){ return c.number === number; }).slice(0, 5);
+  if (related.length === 0) hist.appendChild(el('div', null, 'No recent calls'));
+  related.forEach(function(c){
+    const row = el('div', 'profile-history-row');
+    const typeChar = c.type === 'missed' ? '↙' : c.type === 'outgoing' ? '↗' : '↙';
+    row.appendChild(el('div', 'ph-type', typeChar));
+    const meta = el('div', 'ph-meta');
+    meta.appendChild(el('div', 'ph-line1', c.date));
+    meta.appendChild(el('div', 'ph-line2', c.type.charAt(0).toUpperCase() + c.type.slice(1)));
+    row.appendChild(meta);
+    row.appendChild(el('div', 'ph-dur', c.duration || ''));
+    hist.appendChild(row);
+  });
+
+  // Action list
+  const list = document.getElementById('profile-actions-list');
+  clearNode(list);
+  [ ['⏰','Set reminder', function(){ profileReminder(); }],
+    ['🚫','Add to spam', function(){ profileBlock(); }],
+    ['🚫','Block number', function(){ profileBlock(); }],
+    ['✏️','Edit contact', function(){ if (window.AndroidBridge) AndroidBridge.editContact(profileCurrentNumber); }]
+  ].forEach(function(a){
+    const row = el('div', 'sheet-btn');
+    row.appendChild(el('span', 'si', a[0]));
+    row.appendChild(el('span', null, a[1]));
+    row.addEventListener('click', a[2]);
+    list.appendChild(row);
+  });
+
+  screen.style.display = 'flex';
+  requestAnimationFrame(function(){ screen.classList.add('open'); });
+}
+function closeProfile() {
+  const screen = document.getElementById('profile-screen');
+  screen.classList.remove('open');
+  setTimeout(function(){ screen.style.display = 'none'; }, 250);
+}
+function saveProfileNote() {
+  if (window.AndroidBridge && profileCurrentNumber) {
+    AndroidBridge.saveContactNote(profileCurrentNumber, document.getElementById('profile-note').value);
+  }
+}
+function profileCall() {
+  if (window.AndroidBridge) AndroidBridge.makeCall(profileCurrentNumber);
+}
+function profileSMS() {
+  const msg = window.prompt('Enter message:');
+  if (msg && window.AndroidBridge) AndroidBridge.sendSMS(profileCurrentNumber, msg);
+}
+function profileWhatsApp() {
+  if (window.AndroidBridge) AndroidBridge.openWhatsApp(profileCurrentNumber);
+}
+function profileReminder() {
+  const mins = window.prompt('Remind me to call back in how many minutes?', '30');
+  if (!mins || !window.AndroidBridge) return;
+  const ms = Date.now() + (parseInt(mins, 10) || 0) * 60 * 1000;
+  AndroidBridge.setCallReminder(profileCurrentNumber, profileCurrentName, ms);
+  toast('Reminder set for ' + mins + ' minutes');
+}
+function profileBlock() {
+  if (window.AndroidBridge) {
+    AndroidBridge.addBlockedNumber(profileCurrentNumber);
+    toast('Number blocked');
+  }
+}
+function updateProfileFavStar() {
+  const star = document.getElementById('profile-star');
+  if (star) star.textContent = isFav(profileCurrentNumber) ? '★' : '☆';
+}
+function toggleProfileFav() {
+  if (!profileCurrentNumber) return;
+  toggleFav(profileCurrentName, profileCurrentNumber);
+}
+function openProfileMenu() {
+  const number = profileCurrentNumber;
+  openSheet(profileCurrentName, [
+    { icon: '⭐', label: isFav(number) ? 'Remove favourite' : 'Add to favourite', fn: function(){ toggleFav(profileCurrentName, number); } },
+    { icon: '🚫', label: 'Add to spam', fn: function(){ profileBlock(); } },
+    { icon: '🚫', label: 'Block number', fn: function(){ profileBlock(); } },
+    { icon: '✏️', label: 'Edit contact', fn: function(){ if (window.AndroidBridge) AndroidBridge.editContact(number); } },
+    { icon: '⏰', label: 'Set reminder', fn: function(){ profileReminder(); } },
+    { icon: '📋', label: 'Copy number', fn: function(){ copyText(number); } }
+  ]);
+}
+
+// ===== SETTINGS =====
+function openSettings() {
+  const s = document.getElementById('screen-settings');
+  s.style.display = 'flex';
+  requestAnimationFrame(function(){ s.classList.add('open'); });
+  loadSettings();
+}
+function closeSettings() {
+  const s = document.getElementById('screen-settings');
+  s.classList.remove('open');
+  setTimeout(function(){ s.style.display = 'none'; }, 250);
+}
+function loadSettings() {
+  if (!window.AndroidBridge) return;
+  try {
+    const settings = JSON.parse(AndroidBridge.getAutoReplySettings());
+    document.getElementById('toggle-autoreply').classList.toggle('on', !!settings.enabled);
+    document.getElementById('autoreply-message').value = settings.message || '';
+  } catch(e) {}
+  try {
+    const nums = JSON.parse(AndroidBridge.getBlockedNumbers());
+    renderBlockedList(nums);
+  } catch(e) {}
+  try {
+    document.getElementById('toggle-blockunknown')
+      .classList.toggle('on', !!AndroidBridge.getBlockUnknown());
+  } catch(e) {}
+  loadAbout();
+}
+function toggleAutoReply() {
+  const toggle = document.getElementById('toggle-autoreply');
+  const enabling = !toggle.classList.contains('on');
+  if (enabling) {
+    if (!window.AndroidBridge) return;
+    if (AndroidBridge.hasPermission && AndroidBridge.hasPermission('android.permission.SEND_SMS')) {
+      toggle.classList.add('on');
+      saveAutoReplyMessage();
+    } else {
+      // Ask for SMS permission only now — contextual, per Play policy
+      requestPermission('android.permission.SEND_SMS', 'sms');
+    }
+  } else {
+    toggle.classList.remove('on');
+    saveAutoReplyMessage();
+  }
+}
+function saveAutoReplyMessage() {
+  if (!window.AndroidBridge) return;
+  const enabled = document.getElementById('toggle-autoreply').classList.contains('on');
+  const message = document.getElementById('autoreply-message').value;
+  AndroidBridge.saveAutoReplySettings(enabled, message);
+}
+function toggleBlockUnknown() {
+  const toggle = document.getElementById('toggle-blockunknown');
+  const on = !toggle.classList.contains('on');
+  toggle.classList.toggle('on', on);
+  if (window.AndroidBridge) AndroidBridge.saveBlockUnknown(on);
+}
+function renderBlockedList(nums) {
+  const container = document.getElementById('blocked-list');
+  clearNode(container);
+  if (!nums.length) {
+    container.appendChild(el('div', 'setting-sub', 'No blocked numbers yet'));
+    return;
+  }
+  nums.forEach(function(n){
+    const row = el('div', 'blocked-row');
+    row.appendChild(el('div', 'blocked-number', n));
+    const x = el('div', 'blocked-remove', '✕');
+    x.addEventListener('click', function(){
+      if (window.AndroidBridge) AndroidBridge.removeBlockedNumber(n);
+      loadSettings();
+    });
+    row.appendChild(x);
+    container.appendChild(row);
+  });
+}
+function addBlockedNumberUI() {
+  const input = document.getElementById('add-blocked-input');
+  const num = input.value.trim();
+  if (!num) return;
+  if (window.AndroidBridge) {
+    AndroidBridge.addBlockedNumber(num);
+    input.value = '';
+    loadSettings();
+    toast('Number blocked');
+  }
+}
+function refreshSpamOnline() {
+  if (window.AndroidBridge && AndroidBridge.refreshSpamListFromOnline) {
+    AndroidBridge.refreshSpamListFromOnline();
+    toast('Spam list refresh requested');
+  } else {
+    toast('Online refresh not available');
+  }
+}
+function loadAbout() {
+  const box = document.getElementById('about-box');
+  clearNode(box);
+  if (window.AndroidBridge && AndroidBridge.getAppVersion) {
+    try {
+      const v = JSON.parse(AndroidBridge.getAppVersion());
+      box.appendChild(el('div', 'about-line', v.name + ' v' + v.versionName));
+    } catch(e) { box.appendChild(el('div', 'about-line', 'ADialer')); }
+  } else {
+    box.appendChild(el('div', 'about-line', 'ADialer (browser preview)'));
+  }
+  const pbox = document.getElementById('permissions-box');
+  clearNode(pbox);
+  if (window.AndroidBridge && AndroidBridge.getPermissionsStatus) {
+    let status = [];
+    try { status = JSON.parse(AndroidBridge.getPermissionsStatus()); } catch(e) { status = []; }
+    status.forEach(function(p){
+      const row = el('div', 'perm-row');
+      row.appendChild(el('div', 'perm-label', p.label));
+      const state = el('div', 'perm-state ' + (p.granted ? 'perm-granted' : 'perm-denied'), p.granted ? 'Granted' : 'Denied');
+      row.appendChild(state);
+      pbox.appendChild(row);
+    });
+  }
+}
+
+// ===== DISPLAY SETTINGS =====
+function getShowDurations() {
+  return (safeStorageGet('adialer_show_durations', '1') !== '0');
+}
+function toggleShowDurations() {
+  const on = !getShowDurations();
+  safeStorageSet('adialer_show_durations', on ? '1' : '0');
+  document.getElementById('toggle-duration').classList.toggle('on', on);
+  loadCallHistory();
+}
+function getThemePref() {
+  return safeStorageGet('adialer_theme', 'dark') || 'dark';
+}
+function effectiveTheme() {
+  const t = getThemePref();
+  if (t === 'system') {
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+  }
+  return t === 'light' ? 'light' : 'dark';
+}
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', effectiveTheme());
+  document.querySelectorAll('#theme-segment .seg').forEach(function(s){
+    s.classList.toggle('active', s.getAttribute('data-theme-opt') === getThemePref());
+  });
+}
+function setTheme(t) {
+  safeStorageSet('adialer_theme', t);
+  applyTheme();
+  document.getElementById('toggle-duration').classList.toggle('on', getShowDurations());
+}
+if (window.matchMedia) {
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', function(){
+    if (getThemePref() === 'system') applyTheme();
+  });
+}
+
+// ===== STATS =====
+function loadStats() {
+  updateMonthLabel();
+  if (window.AndroidBridge) {
+    if (AndroidBridge.hasPermission && !AndroidBridge.hasPermission('android.permission.READ_CALL_LOG')) {
+      renderStatsPermissionNeeded();
+      return;
+    }
+    try {
+      const stats = JSON.parse(AndroidBridge.getCallStats(currentMonthOffset));
+      renderStats(stats);
+    } catch(e) { renderStats(getDemoStats()); }
+  } else {
+    renderStats(getDemoStats());
+  }
+}
+function renderStatsPermissionNeeded() {
+  const body = document.getElementById('stats-body');
+  clearNode(body);
+  const box = el('div', 'stats-cta');
+  box.appendChild(el('div', 'sc-title', 'Call log access needed'));
+  box.appendChild(el('div', 'sc-sub', 'Grant call log access to see your stats'));
+  const btn = el('button', 'btn-small', 'Grant access');
+  btn.addEventListener('click', function(){
+    requestPermission('android.permission.READ_CALL_LOG', 'stats');
+  });
+  box.appendChild(btn);
+  body.appendChild(box);
+}
+function changeMonth(delta) {
+  currentMonthOffset += delta;
+  if (currentMonthOffset > 0) currentMonthOffset = 0;
+  loadStats();
+}
+function updateMonthLabel() {
+  const d = new Date();
+  d.setMonth(d.getMonth() + currentMonthOffset);
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('month-label').textContent = months[d.getMonth()] + ' ' + d.getFullYear();
+}
+function renderStats(stats) {
+  const body = document.getElementById('stats-body');
+  clearNode(body);
+  const bd = stats.breakdown || {};
+
+  const cards = el('div', 'stat-card-list');
+  [ ['📥', 'Incoming', bd.incoming || 0],
+    ['📤', 'Outgoing', bd.outgoing || 0],
+    ['❌', 'Missed', stats.missedCalls || bd.missed || 0],
+    ['⏱', 'Total talk time', stats.totalTalkTime || '0s'],
+    ['🚫', 'Spam blocked', stats.monthSpam != null ? stats.monthSpam : (stats.spamBlocked || 0)]
+  ].forEach(function(c){
+    const row = el('div', 'stat-row');
+    row.appendChild(el('div', 'stat-ico', c[0]));
+    const info = el('div', 'stat-info');
+    info.appendChild(el('div', 'sl', c[1]));
+    info.appendChild(el('div', 'sv', c[2]));
+    row.appendChild(info);
+    cards.appendChild(row);
+  });
+  body.appendChild(cards);
+
+  body.appendChild(el('div', 'stats-section-title', 'Most Called'));
+  const mc = el('div', 'most-called-list');
+  const contacts = stats.contacts || [];
+  if (contacts.length === 0) mc.appendChild(el('div', 'setting-sub', 'No data'));
+  contacts.forEach(function(c, i){
+    const row = el('div', 'most-called-row');
+    row.appendChild(el('div', 'rank-num', String(i + 1)));
+    row.appendChild(el('div', 'mc-avatar', (c.name || '?')[0].toUpperCase()));
+    row.appendChild(el('div', 'mc-name', c.name || c.number));
+    row.appendChild(el('div', 'mc-count', c.count + ' calls'));
+    mc.appendChild(row);
+  });
+  body.appendChild(mc);
+
+  body.appendChild(el('div', 'stats-section-title', 'Longest Calls'));
+  const lc = el('div', 'longest-list');
+  const longest = stats.longest || [];
+  if (longest.length === 0) lc.appendChild(el('div', 'setting-sub', 'No data'));
+  longest.forEach(function(c, i){
+    const row = el('div', 'longest-row');
+    row.appendChild(el('div', 'rank-num', String(i + 1)));
+    row.appendChild(el('div', 'mc-avatar', (c.name || '?')[0].toUpperCase()));
+    row.appendChild(el('div', 'mc-name', c.name || c.number));
+    row.appendChild(el('div', 'mc-count', c.duration || ''));
+    lc.appendChild(row);
+  });
+  body.appendChild(lc);
+
+  body.appendChild(el('div', 'stats-section-title', 'Breakdown'));
+  const bl = el('div', 'breakdown-list');
+  const total = (bd.incoming||0) + (bd.outgoing||0) + (bd.missed||0);
+  const maxVal = Math.max(bd.incoming||0, bd.outgoing||0, bd.missed||0, 1);
+  [ ['Incoming', bd.incoming||0], ['Outgoing', bd.outgoing||0], ['Missed', bd.missed||0] ].forEach(function(item){
+    const pct = Math.round((item[1] / maxVal) * 100);
+    const row = el('div', 'breakdown-row');
+    row.appendChild(el('div', 'breakdown-label', item[0]));
+    const bar = el('div', 'breakdown-bar-bg');
+    const fill = el('div', 'breakdown-bar-fill');
+    fill.style.width = pct + '%';
+    bar.appendChild(fill);
+    row.appendChild(bar);
+    row.appendChild(el('div', 'breakdown-count', item[1]));
+    bl.appendChild(row);
+  });
+  body.appendChild(bl);
+}
+
+// ===== CONTEXTUAL PERMISSIONS =====
+function requestPermission(permission, kind) {
+  pendingPermissionKind = kind;
+  if (window.AndroidBridge && AndroidBridge.requestPermission) {
+    AndroidBridge.requestPermission(permission);
+  } else {
+    // Browser preview: just proceed
+    window.androidPermissionResult(true);
+  }
+}
+window.androidPermissionResult = function(granted) {
+  const kind = pendingPermissionKind;
+  pendingPermissionKind = null;
+  if (!granted) {
+    if (kind === 'sms') {
+      document.getElementById('toggle-autoreply').classList.remove('on');
+      toast('SMS permission needed for auto-reply');
+    } else if (kind === 'contacts') {
+      loadContacts(); // will render empty; browser/demo fallback
+    } else if (kind === 'stats') {
+      loadStats();
+    }
+    return;
+  }
+  if (kind === 'sms') {
+    document.getElementById('toggle-autoreply').classList.add('on');
+    saveAutoReplyMessage();
+    toast('Auto-reply enabled');
+  } else if (kind === 'contacts') {
+    loadContacts();
+  } else if (kind === 'stats') {
+    loadStats();
+  }
+};
+
+// ===== DEMO DATA =====
+function getDemoContacts() {
+  return [
+    {name:'Aarav Shah', number:'9876500001', initials:'AS'},
+    {name:'Deepak Verma', number:'9876500003', initials:'DV'},
+    {name:'Kiran Patel', number:'9876500004', initials:'KP'},
+    {name:'Meera Joshi', number:'9876500005', initials:'MJ'},
+    {name:'Priya Singh', number:'9876500006', initials:'PS'},
+    {name:'Rahul Mehta', number:'9876500007', initials:'RM'},
+    {name:'Suresh Nair', number:'9876500008', initials:'SN'},
+    {name:'Vikram Rao', number:'9876500009', initials:'VR'}
+  ];
+}
+function getDemoCalls() {
+  return [
+    {name:'Rahul Mehta', number:'9876500007', type:'incoming', date:'Today 4:20 PM', duration:'2m 30s'},
+    {name:'Priya Singh', number:'9876500006', type:'outgoing', date:'Today 2:15 PM', duration:'5m 10s'},
+    {name:'Unknown', number:'+911401234567', type:'spam', date:'Today 11:30 AM', duration:''},
+    {name:'Vikram Rao', number:'9876500009', type:'missed', date:'Yesterday 6:45 PM', duration:''},
+    {name:'Meera Joshi', number:'9876500005', type:'incoming', date:'Yesterday 3:00 PM', duration:'8m'}
+  ];
+}
+function getDemoStats() {
+  return {
+    totalCalls: 47, missedCalls: 8,
+    monthSpam: 3, totalTalkTime: '4h 22m',
+    breakdown: { incoming: 28, outgoing: 14, missed: 5 },
+    contacts: [
+      {name:'Rahul Mehta', number:'9876500007', count:14},
+      {name:'Priya Singh', number:'9876500006', count:9},
+      {name:'Meera Joshi', number:'9876500005', count:6}
+    ],
+    longest: [
+      {name:'Meera Joshi', number:'9876500005', duration:'38m'},
+      {name:'Rahul Mehta', number:'9876500007', duration:'22m'}
+    ]
+  };
+}
+
+// ===== INIT =====
+window.onAndroidReady = function() {
+  loadContacts();
+  loadCallHistory();
+  loadStats();
+  loadFavourites();
+  applyTheme();
+};
+
+window.addEventListener('load', function() {
+  setTimeout(function(){
+    var loader = document.getElementById('loading');
+    loader.classList.add('fade-out');
+    setTimeout(function(){ loader.style.display = 'none'; }, 400);
+    loadContacts();
+    loadCallHistory();
+    loadStats();
+    loadFavourites();
+    updateMonthLabel();
+    applyTheme();
+    document.getElementById('toggle-duration').classList.toggle('on', getShowDurations());
+    var arToggle = document.getElementById('toggle-autoreply');
+    if (window.AndroidBridge) {
+      try {
+        var st = JSON.parse(AndroidBridge.getAutoReplySettings());
+        arToggle.classList.toggle('on', !!st.enabled);
+        document.getElementById('autoreply-message').value = st.message || '';
+      } catch(e) {}
+    }
+  }, 600);
+});
+
+// Real-time refresh on foreground return
+document.addEventListener('visibilitychange', function() {
+  if (!document.hidden) {
+    loadCallHistory();
+    loadStats();
+  }
+});
+</script>
+</body>
+</html>
