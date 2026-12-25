@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.telecom.TelecomManager
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
 import android.webkit.JavascriptInterface
@@ -675,6 +676,35 @@ class AndroidBridge(private val context: Context) {
         } catch (e: Exception) {
             "{\"name\":\"ADialer\",\"versionName\":\"1.0\",\"versionCode\":1}"
         }
+    }
+
+    // ---- Default dialer ----
+
+    @JavascriptInterface
+    fun isDefaultDialer(): Boolean {
+        val tm = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+        return tm.defaultDialerPackage == context.packageName
+    }
+
+    /** Opens the system prompt that makes ADialer the default phone app. */
+    @JavascriptInterface
+    fun requestDefaultDialer() {
+        val activity = context as? MainActivity ?: return
+        activity.runOnUiThread { activity.requestDefaultDialer() }
+    }
+
+    /** Records a rejected spam call (used by the in-call service). */
+    fun recordSpamBlocked(number: String) {
+        val log = JSONArray(prefs.getString("spam_log", "[]") ?: "[]")
+        log.put(JSONObject().apply {
+            put("number", number)
+            put("timestamp", System.currentTimeMillis())
+            put("type", "spam")
+        })
+        prefs.edit()
+            .putString("spam_log", log.toString())
+            .putInt("spam_blocked_count", prefs.getInt("spam_blocked_count", 0) + 1)
+            .apply()
     }
 
     @JavascriptInterface

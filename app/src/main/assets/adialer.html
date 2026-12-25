@@ -856,6 +856,8 @@ html, body {
       <div class="settings-group">
         <div class="settings-group-title">About</div>
         <div id="about-box"></div>
+        <div class="settings-group-title" style="margin-top:16px;">Default phone app</div>
+        <div id="dialer-role-box"></div>
         <div class="settings-group-title" style="margin-top:16px;">Permissions</div>
         <div id="permissions-box"></div>
       </div>
@@ -1628,6 +1630,30 @@ function refreshSpamOnline() {
     toast('Online refresh not available');
   }
 }
+function renderDialerRole() {
+  const box = document.getElementById('dialer-role-box');
+  clearNode(box);
+  if (!(window.AndroidBridge && AndroidBridge.isDefaultDialer)) {
+    box.appendChild(el('div', 'about-line', 'Available on the Android app'));
+    return;
+  }
+  if (AndroidBridge.isDefaultDialer()) {
+    box.appendChild(el('div', 'about-line', 'ADialer is your default phone app'));
+    return;
+  }
+  box.appendChild(el('div', 'about-line', 'Make ADialer your default phone app to use the in-call screen and spam blocking on all calls.'));
+  const btn = el('div', 'seg active', 'Set as default');
+  btn.style.marginTop = '8px';
+  btn.addEventListener('click', function(){ AndroidBridge.requestDefaultDialer(); });
+  box.appendChild(btn);
+}
+window.onDialerRoleChanged = function() { renderDialerRole(); };
+window.setDialNumber = function(n) {
+  currentNumber = String(n || '');
+  document.getElementById('number-display').textContent = currentNumber;
+  updateNumberContext();
+};
+
 function loadAbout() {
   const box = document.getElementById('about-box');
   clearNode(box);
@@ -1639,6 +1665,7 @@ function loadAbout() {
   } else {
     box.appendChild(el('div', 'about-line', 'ADialer (browser preview)'));
   }
+  renderDialerRole();
   const pbox = document.getElementById('permissions-box');
   clearNode(pbox);
   if (window.AndroidBridge && AndroidBridge.getPermissionsStatus) {
