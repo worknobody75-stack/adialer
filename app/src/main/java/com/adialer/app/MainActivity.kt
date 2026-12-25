@@ -41,11 +41,17 @@ class MainActivity : AppCompatActivity() {
     // Number from a tel:/DIAL intent, pushed into the dial pad once the page is ready.
     private var pendingDialNumber: String? = null
     private var pageReady = false
+    // True while the first-launch default-dialer prompt is waiting for the system dialog result.
+    private var startupPending = false
 
     private val roleLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             val isDefault = AndroidBridge(this).isDefaultDialer()
             webView.evaluateJavascript("window.onDialerRoleChanged && window.onDialerRoleChanged($isDefault)", null)
+            if (startupPending) {
+                startupPending = false
+                continueStartup()
+            }
         }
 
     // True while the outstanding request is the initial core request.
@@ -78,11 +84,44 @@ class MainActivity : AppCompatActivity() {
         setupWebView()
         captureDialNumber(intent)
 
+        // First thing a new user sees: the "make ADialer your default phone app" prompt.
+        if (shouldOfferDefaultDialer()) {
+            showDefaultDialerPrompt()
+        } else {
+            continueStartup()
+        }
+    }
+
+    private fun continueStartup() {
         if (corePermissionsGranted()) {
             loadApp()
         } else {
             showCorePermissionDialog()
         }
+    }
+
+    private fun shouldOfferDefaultDialer(): Boolean {
+        val prefs = getSharedPreferences("ADialerPrefs", MODE_PRIVATE)
+        if (prefs.getBoolean("default_dialer_prompt_shown", false)) return false
+        return !AndroidBridge(this).isDefaultDialer()
+    }
+
+    private fun showDefaultDialerPrompt() {
+        getSharedPreferences("ADialerPrefs", MODE_PRIVATE)
+            .edit().putBoolean("default_dialer_prompt_shown", true).apply()
+        AlertDialog.Builder(this)
+            .setTitle("Set ADialer as your default phone app")
+            .setMessage("To show the call screen and block spam on every call, ADialer must be your default phone app. You can change this later in Settings.")
+            .setPositiveButton("Set as default") { _, _ ->
+                startupPending = true
+                if (!requestDefaultDialer()) {
+                    startupPending = false
+                    continueStartup()
+                }
+            }
+            .setNegativeButton("Not now") { _, _ -> continueStartup() }
+            .setCancelable(false)
+            .show()
     }
 
     private fun setupWebView() {
@@ -136,17 +175,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Asks the system to make ADialer the default phone app. */
-    internal fun requestDefaultDialer() {
+    internal fun requestDefaultDialer(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val rm = getSystemService(RoleManager::class.java)
             if (rm.isRoleAvailable(RoleManager.ROLE_DIALER) && !rm.isRoleHeld(RoleManager.ROLE_DIALER)) {
                 roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+                return true
             }
-        } else {
-            val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
-                .putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
-            roleLauncher.launch(intent)
+            return false
         }
+        val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
+            .putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
+        roleLauncher.launch(intent)
+        return true
     }
 
     private fun loadApp() {
