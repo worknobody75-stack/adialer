@@ -21,6 +21,8 @@ class SpamCallReceiver : BroadcastReceiver() {
                 val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER) ?: return
 
                 val bridge = AndroidBridge(context)
+                // As the default dialer, AdialerInCallService already handles rejection.
+                if (bridge.isDefaultDialer()) return
                 if (bridge.shouldRejectIncoming(number)) {
                     rejectCall(context, number)
                 }

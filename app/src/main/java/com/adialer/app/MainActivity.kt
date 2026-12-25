@@ -2,7 +2,11 @@ package com.adialer.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.role.RoleManager
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.telecom.TelecomManager
+import androidx.activity.result.contract.ActivityResultContracts
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -34,6 +38,16 @@ class MainActivity : AppCompatActivity() {
         Manifest.permission.POST_NOTIFICATIONS
     )
 
+    // Number from a tel:/DIAL intent, pushed into the dial pad once the page is ready.
+    private var pendingDialNumber: String? = null
+    private var pageReady = false
+
+    private val roleLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            val isDefault = AndroidBridge(this).isDefaultDialer()
+            webView.evaluateJavascript("window.onDialerRoleChanged && window.onDialerRoleChanged($isDefault)", null)
+        }
+
     // True while the outstanding request is the initial core request.
     private var isCoreRequest = false
 
@@ -62,6 +76,7 @@ class MainActivity : AppCompatActivity() {
         webView = findViewById(R.id.webView)
 
         setupWebView()
+        captureDialNumber(intent)
 
         if (corePermissionsGranted()) {
             loadApp()
@@ -90,11 +105,47 @@ class MainActivity : AppCompatActivity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     evaluateJavascript("window.onAndroidReady && window.onAndroidReady()", null)
+                    pageReady = true
+                    pushPendingDialNumber()
                 }
             }
             // Debug bridge only in debug builds — never in a shipped APK
             WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
             addJavascriptInterface(AndroidBridge(this@MainActivity), "AndroidBridge")
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureDialNumber(intent)
+        if (pageReady) pushPendingDialNumber()
+    }
+
+    private fun captureDialNumber(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme != "tel") return
+        // Keep only dial-pad characters; this value is placed into a JS string.
+        pendingDialNumber = data.schemeSpecificPart.orEmpty().filter { it.isDigit() || it in "+*#" }
+    }
+
+    private fun pushPendingDialNumber() {
+        val number = pendingDialNumber ?: return
+        pendingDialNumber = null
+        webView.evaluateJavascript("window.setDialNumber && window.setDialNumber('$number')", null)
+    }
+
+    /** Asks the system to make ADialer the default phone app. */
+    internal fun requestDefaultDialer() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = getSystemService(RoleManager::class.java)
+            if (rm.isRoleAvailable(RoleManager.ROLE_DIALER) && !rm.isRoleHeld(RoleManager.ROLE_DIALER)) {
+                roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_DIALER))
+            }
+        } else {
+            val intent = Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
+                .putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
+            roleLauncher.launch(intent)
         }
     }
 
